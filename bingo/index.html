@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="pt-BR"><head><meta charset="utf-8">
 <title>Sorteador de bingo</title>
-<meta name="claude:search" content="Sorteador de números para bingo de 1 a 80, sem repetição. A pessoa sorteia bola a bola ou no automático, ouve o número em voz alta, acompanha o painel de números já chamados e confere cartelas. Visual de salão de bingo: fundo vermelho, bola grande e painel de papel marcado com tinta azul. Também: globo de bingo, bingo caller.">
+<meta name="claude:search" content="Sorteador de números para bingo de 1 a 80, sem repetição. A pessoa sorteia bola a bola ou no automático, ouve o número em voz alta, acompanha o painel de números já chamados e confere cartelas. Cada bola tem uma revelação 3D própria em tela cheia, com o número em relevo. Visual de salão de bingo: fundo vermelho, bola grande e painel de papel marcado com tinta azul. Também: globo de bingo, bingo caller.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;900&display=swap">
 <style>
@@ -20,8 +20,13 @@ p{margin:0}
 #ball{width:min(68vw,300px);aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 34% 26%,#fff4bd 0 6%,var(--sun) 34%,#f0a90f 74%,#c87d00);box-shadow:0 22px 0 -8px var(--deep)}
 #ball span{width:66%;aspect-ratio:1;border-radius:50%;background:#fffdf6;color:#241013;display:grid;place-items:center;font-weight:900;font-size:clamp(76px,21vw,112px);line-height:1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 #ball span.wait{font-size:20px;letter-spacing:0;font-weight:700;text-align:center;line-height:1.2}
-#ball.go{animation:roll .65s cubic-bezier(.2,.9,.3,1.15)}
-@keyframes roll{from{transform:translateX(-110%) rotate(-300deg);opacity:0}}
+#ball.d3{background:none;box-shadow:none;position:relative}
+#ball.d3 span{position:absolute;opacity:0}
+#snap{display:none;width:100%;height:100%}#ball.d3 #snap{display:block}
+#ball.fly #snap{visibility:hidden}
+#revela{position:fixed;inset:0;z-index:9;cursor:pointer;touch-action:manipulation}
+#revela div,#revela canvas{position:absolute;inset:0;width:100%;height:100%}
+#revela p{position:absolute;bottom:max(20px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#0008;color:#fff;border-radius:99px;padding:6px 16px;font-size:15px}
 #last{display:flex;gap:8px;min-height:46px;align-items:center;list-style:none;margin:0;padding:0}
 #last li{width:46px;height:46px;border-radius:50%;background:#fffdf6;color:#241013;border:5px solid var(--sun);display:grid;place-items:center;font-weight:700}
 #ctl{width:100%;max-width:400px;display:grid;gap:10px;grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -30,6 +35,7 @@ button{cursor:pointer;border:2px solid currentColor;background:none;color:inheri
 button:disabled{opacity:.5;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 #board :focus-visible,#check :focus-visible{outline-color:var(--dab)}
+#full{grid-column:1/-1}
 #draw{grid-column:1/-1;min-height:64px;font-size:22px;font-weight:900;background:var(--sun);color:#241013;border:0}
 label{display:flex;align-items:center;gap:8px}
 select{color:#241013;background:#fffdf6;border:0;padding:0 8px;flex:1}
@@ -49,19 +55,19 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--sun)
 #res{margin-top:12px;font-weight:500;font-size:18px}
 @media(min-width:620px) and (max-width:899px){#stage{grid-template-columns:auto minmax(0,1fr);align-items:center}#ball{width:250px;grid-row:1/3}#last{align-self:end}#ctl{align-self:start}#ball span{font-size:96px}}
 @media(min-width:900px){main{grid-template-columns:minmax(300px,380px) minmax(0,1fr);gap:28px 48px}header{grid-column:1/-1}}
-@media(prefers-reduced-motion:reduce){#ball.go{animation:none}}
 </style></head><body><main>
 <header><h1>Sorteador de bingo</h1><p id="count"></p></header>
 <section id="stage" aria-label="Sorteio">
-<div id="ball"><span id="num" aria-live="assertive"></span></div>
+<div id="ball"><canvas id="snap" width="640" height="640" aria-hidden="true"></canvas><span id="num" aria-live="assertive"></span></div>
 <ol id="last" aria-label="Bolas anteriores, da mais recente para a mais antiga"></ol>
 <div id="ctl">
 <button id="draw">Sortear número</button>
 <button id="auto" aria-pressed="false">Automático</button>
-<label>A cada <select id="secs" aria-label="Intervalo do sorteio automático"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="8">8 s</option><option value="12">12 s</option><option value="20">20 s</option></select></label>
+<label>Pausa <select id="secs" aria-label="Pausa entre as bolas no automático"><option value="3">3 s</option><option value="5" selected>5 s</option><option value="8">8 s</option><option value="12">12 s</option><option value="20">20 s</option></select></label>
 <button id="undo">Desfazer última</button>
 <button id="reset">Novo jogo</button>
 <label><input type="checkbox" id="voice" checked> Falar o número</label>
+<label><input type="checkbox" id="d3" checked> Revelação 3D</label>
 <button id="full">Tela cheia</button>
 <div id="ask" hidden><p>Apagar os números sorteados e começar outro jogo?</p><button id="yes">Sim, começar</button><button id="no">Cancelar</button></div>
 </div></section>
@@ -70,11 +76,16 @@ input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--sun)
 <section id="check" class="paper"><h2>Conferir cartela</h2><label for="nums">Digite os números que precisam ter saído, separados por espaço ou vírgula.</label>
 <form><input id="nums" inputmode="text" autocomplete="off" placeholder="Ex.: 7, 18, 33, 52, 80"><button>Conferir</button></form><p id="res" role="status"></p></section>
 </div></main>
+<script src="three.min.js"></script>
+<script src="revela.js"></script>
 <script>{
 const $=i=>document.getElementById(i),MAX=80,KEY='bingo80';
-let drawn=[],timer=0,auto=false;
+let drawn=[],timer=0,auto=false,ate=null;
+const R3=window.Revela;
+if(!R3){$('d3').checked=false;$('d3').disabled=true}
+else if(matchMedia('(prefers-reduced-motion:reduce)').matches)$('d3').checked=false;
 const hot=window.claude?.hot;
-const state=()=>({drawn,secs:$('secs').value,voice:$('voice').checked,nums:$('nums').value});
+const state=()=>({drawn,secs:$('secs').value,voice:$('voice').checked,d3:$('d3').checked,nums:$('nums').value});
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state()))}catch{}};
 // Inteiro uniforme em [0,n): descarta a sobra para não favorecer nenhum número.
 const rnd=n=>{const lim=Math.floor(2**32/n)*n,a=new Uint32Array(1);do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n};
@@ -83,6 +94,7 @@ const cells=[...$('grid').children];
 function render(){
   const cur=drawn.at(-1),end=drawn.length===MAX,s=new Set(drawn);
   $('num').textContent=cur??'Pronto para sortear';$('num').className=cur?'':'wait';
+  $('ball').className=cur&&R3?'d3':'';if(cur&&R3)R3.snapshot(cur,$('snap'));
   $('last').innerHTML=drawn.slice(0,-1).slice(-5).reverse().map(n=>`<li>${n}</li>`).join('');
   $('count').textContent=end?'Todas as 80 bolas saíram':`${drawn.length} de ${MAX} sorteados`;
   cells.forEach((c,i)=>{const n=i+1;c.className=(s.has(n)?'on':'')+(n===cur?' now':'');c.ariaLabel=n+(s.has(n)?', sorteado':'')});
@@ -94,16 +106,21 @@ function stop(){auto=false;clearTimeout(timer)}
 function plan(){clearTimeout(timer);if(auto)timer=setTimeout(draw,$('secs').value*1000)}
 function draw(){
   const left=cells.map((_,i)=>i+1).filter(n=>!drawn.includes(n));
+  if(R3?.busy)return R3.skip();
   if(!left.length)return;
   const n=left[rnd(left.length)];drawn.push(n);
   if(left.length===1)stop();
-  $('ball').classList.remove('go');void $('ball').offsetWidth;$('ball').classList.add('go');
-  $('res').textContent='';$('ask').hidden=true;save();render();say(n);plan();
+  clearTimeout(timer);$('res').textContent='';$('ask').hidden=true;save();
+  if(!R3||!$('d3').checked){render();say(n);plan();return}
+  // O painel e a voz só mostram o número quando a bola 3D o revela.
+  $('ball').className='d3 fly';
+  R3.play(n,{to:()=>$('ball').getBoundingClientRect(),onReveal:()=>say(n),onDone:()=>{render();plan()}});
 }
 $('draw').onclick=draw;
 $('auto').onclick=()=>{if(auto){stop();render()}else{auto=true;draw()}};
 $('secs').onchange=()=>{save();plan()};
 $('voice').onchange=()=>{save();if(!$('voice').checked)try{speechSynthesis.cancel()}catch{}};
+$('d3').onchange=save;
 $('undo').onclick=()=>{stop();drawn.pop();$('res').textContent='';save();render()};
 $('reset').onclick=()=>{stop();render();$('ask').hidden=false;$('no').focus()};
 $('no').onclick=()=>{$('ask').hidden=true;$('reset').focus()};
@@ -116,10 +133,13 @@ document.querySelector('form').onsubmit=e=>{
   const v=[...new Set(($('nums').value.match(/\d+/g)||[]).map(Number))],bad=v.filter(n=>n<1||n>MAX),miss=v.filter(n=>!drawn.includes(n));
   $('res').textContent=!v.length?'Digite ao menos um número.':bad.length?`Fora do intervalo de 1 a 80: ${bad.join(', ')}.`:miss.length?`Ainda não é bingo. Não saiu: ${miss.join(', ')}.`:`Bingo! Todos os ${v.length} números conferidos já saíram.`;
 };
+// Durante a revelação, o teclado só serve para pular.
+addEventListener('keydown',e=>{if(!R3?.busy)return;if(/^(Space|Enter|NumpadEnter|Escape|Tab)$/.test(e.code)){e.preventDefault();e.stopPropagation();ate=e.code;if(e.code!=='Tab'&&!e.repeat)R3.skip()}},true);
+addEventListener('keyup',e=>{if(e.code===ate){e.preventDefault();ate=null}},true);
 addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!e.target.closest?.('button,input,select')){e.preventDefault();draw()}});
 function start(d){
   if(!d?.drawn)try{d=JSON.parse(localStorage.getItem(KEY))}catch{}
-  if(Array.isArray(d?.drawn)){drawn=[...new Set(d.drawn)].filter(n=>Number.isInteger(n)&&n>0&&n<=MAX);if(d.secs)$('secs').value=d.secs;$('voice').checked=d.voice!==false;$('nums').value=d.nums||''}
+  if(Array.isArray(d?.drawn)){drawn=[...new Set(d.drawn)].filter(n=>Number.isInteger(n)&&n>0&&n<=MAX);if(d.secs)$('secs').value=d.secs;$('voice').checked=d.voice!==false;if(R3&&typeof d.d3==='boolean')$('d3').checked=d.d3;$('nums').value=d.nums||''}
   render();
 }
 render();hot?.snapshot?.(state);hot?.ready?hot.ready(start):start(hot?.data);
